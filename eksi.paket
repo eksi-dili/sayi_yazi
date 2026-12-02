@@ -1,0 +1,8 @@
+{
+  "ad": "sayi_yazi",
+  "surum": "0.1.0",
+  "aciklama": "Sayıları Türkçe yazıyla yazar: tutar (lira/kuruş), bitişik yazım ve sıra sayıları",
+  "giris": "sayi_yazi.eksi",
+  "lisans": "MIT",
+  "bagimliliklar": {}
+}

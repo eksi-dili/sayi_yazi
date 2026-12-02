@@ -1,0 +1,152 @@
+# sayi_yazi — sayıları Türkçe yazıyla yazar (fatura, dekont, çek, sözleşme için)
+# Kullanım:
+#     "github.com/eksi-dili/sayi_yazi" kullan
+#     sayi_yazi.yazıyla(1250) yazdır            # "bin iki yüz elli"
+#     sayi_yazi.bitişik(1250) yazdır            # "binikiyüzelli" (çek ve dekontlarda araya ekleme yapılamasın diye)
+#     sayi_yazi.tutar(1250.75) yazdır           # "bin iki yüz elli lira yetmiş beş kuruş"
+#     sayi_yazi.sıra(4) yazdır                  # "dördüncü"
+
+SY_BIRLER = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
+SY_ONLAR = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"]
+SY_BOLUKLER = ["", "bin", "milyon", "milyar", "trilyon", "katrilyon", "kentilyon"]
+
+# 0–999 arası, boşluklu; 0 için ""
+sayi_yazi_üçlü(n: sayı) işlevi:
+    parçalar = []
+    y = n / 100
+    y == 1 ise:
+        parçalara "yüz" ekle
+    y > 1 ise:
+        parçalara SY_BIRLER[y] + " yüz" ekle
+    o = (n % 100) / 10
+    o > 0 ise:
+        parçalara SY_ONLAR[o] ekle
+    b = n % 10
+    b > 0 ise:
+        parçalara SY_BIRLER[b] ekle
+    birleştir(parçalar, " ") döndür
+
+# Tamsayıyı yazıyla yazar: 0 → "sıfır", -15 → "eksi on beş", 1000 → "bin", 1000000 → "bir milyon"
+sayi_yazi_yazıyla(n: sayı) işlevi:
+    n == 0 ise:
+        "sıfır" döndür
+    # Rakamlar metinden okunur: en küçük sayıda bile (−9223372036854775808) işaret değiştirmek taşmaz
+    m = metin(n)
+    önek = ""
+    m[0] "-"e eşitse:
+        önek = "eksi "
+        m = parça(m, 1, uzunluk(m) - 1)
+    # Sağdan üçer haneli bölüklere ayır
+    bölükler = []
+    son = uzunluk(m)
+    son > 0 oldukça:
+        baş = son - 3
+        baş < 0 ise:
+            baş = 0
+        bölüklere sayıya_çevir(parça(m, baş, son - baş)) ekle
+        son = baş
+    parçalar = []
+    i = uzunluk(bölükler) - 1
+    i >= 0 oldukça:
+        d = bölükler[i]
+        d > 0 ise:
+            i == 1 ve d == 1 ise:
+                parçalara "bin" ekle
+            değilse:
+                adı = SY_BOLUKLER[i]
+                adı == "" ise:
+                    parçalara sayi_yazi_üçlü(d) ekle
+                değilse:
+                    parçalara sayi_yazi_üçlü(d) + " " + adı ekle
+        i -= 1
+    önek + birleştir(parçalar, " ") döndür
+
+# Boşluksuz yazım: "binikiyüzelli"
+sayi_yazi_bitişik(n: sayı) işlevi:
+    değiştir(sayi_yazi_yazıyla(n), " ", "") döndür
+
+# Kuruşu ayrı verilen tutar: (1250, 75) → "bin iki yüz elli lira yetmiş beş kuruş"
+sayi_yazi_lira_kuruş(lira: sayı, kuruş: sayı) işlevi:
+    kuruş < 0 veya kuruş > 99 ise:
+        hata_ver($"kuruş 0 ile 99 arasında olmalı, {kuruş} verildi")
+    lira < 0 ise:
+        "eksi " + sayi_yazi_lira_kuruş(-lira, kuruş) döndür
+    kuruş == 0 ise:
+        sayi_yazi_yazıyla(lira) + " lira" döndür
+    lira == 0 ise:
+        sayi_yazi_yazıyla(kuruş) + " kuruş" döndür
+    sayi_yazi_yazıyla(lira) + " lira " + sayi_yazi_yazıyla(kuruş) + " kuruş" döndür
+
+# Ondalık tutar, kuruşa yuvarlanır: 1250.75 → "bin iki yüz elli lira yetmiş beş kuruş"
+sayi_yazi_tutar(x: ondalık) işlevi:
+    toplam = yuvarla(x * 100.0)
+    toplam < 0 ise:
+        "eksi " + sayi_yazi_lira_kuruş(-toplam / 100, -toplam % 100) döndür
+    sayi_yazi_lira_kuruş(toplam / 100, toplam % 100) döndür
+
+# Sıra sayısı: 1 → "birinci", 4 → "dördüncü", 40 → "kırkıncı", 100 → "yüzüncü"
+sayi_yazi_sıra(n: sayı) işlevi:
+    y = sayi_yazi_yazıyla(n)
+    uzunluk(y) >= 4 ve parça(y, uzunluk(y) - 4, 4) == "dört" ise:
+        y = parça(y, 0, uzunluk(y) - 1) + "d"
+    # Ünlü uyumu: son ünlüye göre ı/i/u/ü
+    ek = "i"
+    ünlüler = "aıeiouöü"
+    uyan_ekler = "ııiiuuüü"
+    i = uzunluk(y) - 1
+    i >= 0 oldukça:
+        k = konum(ünlüler, y[i])
+        k >= 0 ise:
+            ek = uyan_ekler[k]
+            çık
+        i -= 1
+    konum(ünlüler, y[-1]) >= 0 ise:
+        y + "nc" + ek döndür
+    y + ek + "nc" + ek döndür
+
+test "temel sayılar":
+    eşit_olmalı(sayi_yazi_yazıyla(0), "sıfır")
+    eşit_olmalı(sayi_yazi_yazıyla(7), "yedi")
+    eşit_olmalı(sayi_yazi_yazıyla(15), "on beş")
+    eşit_olmalı(sayi_yazi_yazıyla(100), "yüz")
+    eşit_olmalı(sayi_yazi_yazıyla(101), "yüz bir")
+    eşit_olmalı(sayi_yazi_yazıyla(250), "iki yüz elli")
+    eşit_olmalı(sayi_yazi_yazıyla(999), "dokuz yüz doksan dokuz")
+
+test "bölükler":
+    eşit_olmalı(sayi_yazi_yazıyla(1000), "bin")
+    eşit_olmalı(sayi_yazi_yazıyla(1100), "bin yüz")
+    eşit_olmalı(sayi_yazi_yazıyla(1250), "bin iki yüz elli")
+    eşit_olmalı(sayi_yazi_yazıyla(2000), "iki bin")
+    eşit_olmalı(sayi_yazi_yazıyla(11000), "on bir bin")
+    eşit_olmalı(sayi_yazi_yazıyla(101000), "yüz bir bin")
+    eşit_olmalı(sayi_yazi_yazıyla(1000000), "bir milyon")
+    eşit_olmalı(sayi_yazi_yazıyla(1001001), "bir milyon bin bir")
+    eşit_olmalı(sayi_yazi_yazıyla(2500000000), "iki milyar beş yüz milyon")
+    eşit_olmalı(sayi_yazi_yazıyla(-42), "eksi kırk iki")
+    eşit_olmalı(sayi_yazi_yazıyla(9223372036854775807), "dokuz kentilyon iki yüz yirmi üç katrilyon üç yüz yetmiş iki trilyon otuz altı milyar sekiz yüz elli dört milyon yedi yüz yetmiş beş bin sekiz yüz yedi")
+
+test "tutar":
+    eşit_olmalı(sayi_yazi_tutar(1250.75), "bin iki yüz elli lira yetmiş beş kuruş")
+    eşit_olmalı(sayi_yazi_tutar(1250.0), "bin iki yüz elli lira")
+    eşit_olmalı(sayi_yazi_tutar(0.5), "elli kuruş")
+    eşit_olmalı(sayi_yazi_tutar(0.29), "yirmi dokuz kuruş")
+    eşit_olmalı(sayi_yazi_tutar(-3.05), "eksi üç lira beş kuruş")
+    eşit_olmalı(sayi_yazi_lira_kuruş(1000, 1), "bin lira bir kuruş")
+    eşit_olmalı(sayi_yazi_bitişik(1250), "binikiyüzelli")
+
+test "sıra sayıları":
+    eşit_olmalı(sayi_yazi_sıra(1), "birinci")
+    eşit_olmalı(sayi_yazi_sıra(2), "ikinci")
+    eşit_olmalı(sayi_yazi_sıra(3), "üçüncü")
+    eşit_olmalı(sayi_yazi_sıra(4), "dördüncü")
+    eşit_olmalı(sayi_yazi_sıra(6), "altıncı")
+    eşit_olmalı(sayi_yazi_sıra(9), "dokuzuncu")
+    eşit_olmalı(sayi_yazi_sıra(10), "onuncu")
+    eşit_olmalı(sayi_yazi_sıra(40), "kırkıncı")
+    eşit_olmalı(sayi_yazi_sıra(50), "ellinci")
+    eşit_olmalı(sayi_yazi_sıra(60), "altmışıncı")
+    eşit_olmalı(sayi_yazi_sıra(100), "yüzüncü")
+    eşit_olmalı(sayi_yazi_sıra(1000), "bininci")
+    eşit_olmalı(sayi_yazi_sıra(24), "yirmi dördüncü")
+    eşit_olmalı(sayi_yazi_sıra(0), "sıfırıncı")
